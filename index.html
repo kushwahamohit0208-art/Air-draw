@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Air Draw Final</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+<style>
+  body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+  }
+  canvas{
+    position:absolute;
+    top:0;
+    left:0;
+  }
+</style>
+</head>
+<body>
+
+<video class="input_video" style="display:none"></video>
+<canvas class="output_canvas"></canvas>
+
+<script>
+const videoElement = document.querySelector('.input_video');
+const canvasElement = document.querySelector('.output_canvas');
+const canvasCtx = canvasElement.getContext('2d');
+
+canvasElement.width = window.innerWidth;
+canvasElement.height = window.innerHeight;
+
+let prevX = null;
+let prevY = null;
+
+function distance(a,b){
+  return Math.sqrt(
+    Math.pow(a.x - b.x,2) + Math.pow(a.y - b.y,2)
+  );
+}
+
+function onResults(results){
+
+  if(results.multiHandLandmarks){
+
+    for(const landmarks of results.multiHandLandmarks){
+
+      const indexTip = landmarks[8];
+      const thumbTip = landmarks[4];
+      const middleTip = landmarks[12];
+
+      const x = indexTip.x * canvasElement.width;
+      const y = indexTip.y * canvasElement.height;
+
+      // CLEAR gesture (thumb + middle touch)
+      if(distance(thumbTip, middleTip) < 0.05){
+        canvasCtx.clearRect(0,0,canvasElement.width,canvasElement.height);
+        return;
+      }
+
+      if(prevX && prevY){
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(prevX, prevY);
+        canvasCtx.lineTo(x, y);
+        canvasCtx.strokeStyle = "yellow";
+        canvasCtx.lineWidth = 6;
+        canvasCtx.shadowBlur = 25;
+        canvasCtx.shadowColor = "yellow";
+        canvasCtx.lineCap = "round";
+        canvasCtx.stroke();
+      }
+
+      prevX = x;
+      prevY = y;
+    }
+
+  } else {
+    prevX = null;
+    prevY = null;
+  }
+}
+
+const hands = new Hands({
+  locateFile: (file) => {
+    return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+  }
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+hands.onResults(onResults);
+
+const camera = new Camera(videoElement, {
+  onFrame: async () => {
+    await hands.send({image: videoElement});
+  },
+  width: 1280,
+  height: 720
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
